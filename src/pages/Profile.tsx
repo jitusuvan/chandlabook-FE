@@ -1,7 +1,9 @@
 import { useState, useEffect, useContext } from "react";
+import { FaUser, FaRegEnvelope, FaSignOutAlt, FaUserCircle } from "react-icons/fa";
 import AppLayout from "../layouts/AppLayout";
 import useApi from "../hooks/useApi";
 import AuthContext from "../contexts/AuthContext";
+import "./Profile.css";
 
 interface User {
   id: string;
@@ -16,104 +18,67 @@ const Profile = () => {
   const { user, logOutUser } = useContext(AuthContext);
   const [userData, setUserData] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const userId = user?.user_id;
 
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    setUserData(null);
+    if (!userId) {
+      setLoading(false);
+      setError("Please sign in to view your profile.");
+      return;
+    }
     const fetchUserData = async () => {
       try {
-        const data = await Get("userProfile", user?.user_id);
-        setUserData(data);
-      } catch (error) {
-        console.error("Failed to fetch user data", error);
+        const data = await Get("userProfile", userId);
+        if (!data) throw new Error("Profile unavailable");
+        if (active) setUserData(data);
+      } catch (err) {
+        console.error("Failed to fetch user data", err);
+        if (active) setError("Unable to load your profile. Please try again.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-    if (user?.user_id) {
-      fetchUserData();
-    }
+    void fetchUserData();
+    return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [userId, retry]);
 
-  
-
-  if (loading) {
-    return (
-      <AppLayout title="Profile" showBack>
-        <div className="text-center py-5">Loading...</div>
-      </AppLayout>
-    );
-  }
-
+  const name = [userData?.first_name, userData?.last_name].filter(Boolean).join(" ") || userData?.username || "User";
   return (
     <AppLayout title="Profile" showBack>
-      <div className="border rounded p-4 mb-3" style={{ background: "#fff" }}>
-        <div className="text-center mb-4">
-          <div
-            className="mx-auto mb-3"
-            style={{
-              width: 80,
-              height: 80,
-              borderRadius: "50%",
-              background: "#dc3545",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              color: "white",
-              fontSize: "2rem",
-              fontWeight: "bold",
-            }}
-          >
-            {userData?.first_name?.charAt(0) || "U"}
-          </div>
-          <h5 className="fw-bold mb-1">
-            {userData?.first_name} {userData?.last_name}
-          </h5>
-          {/* <small className="text-muted">{userData?.email}</small> */}
-        </div>
-
-      
-         <div className="row g-3 mb-3">
-          <div className="col-6">
-            <label className="form-label fw-semibold">First Name</label>
-            <input
-              type="text"
-              className="form-control"
-              value={userData?.first_name || ""}
-              disabled
-            />
-          </div>
-          <div className="col-6">
-            <label className="form-label fw-semibold">Last Name</label>
-            <input
-              type="text"
-              className="form-control"
-              value={userData?.last_name || ""}
-              disabled
-            />
-          </div>
-        </div>
-
-        <div className="mb-3">
-          <label className="form-label fw-semibold">Email</label>
-          <input
-            type="email"
-            className="form-control"
-            value={userData?.email || ""}
-            disabled
-          />
-        </div>
-
-       
+      <div className="cb-profile">
+        <section className="cb-profile-banner">
+          <div className="cb-profile-banner-icon"><FaUserCircle /></div>
+          <div><h1>My Profile</h1><p>View your account and personal information.</p></div>
+        </section>
+        {loading ? <div className="cb-profile-card cb-profile-status" role="status">Loading profile...</div> : error ? (
+          <div className="cb-profile-card cb-profile-status" role="alert"><p>{error}</p>{userId && <button type="button" className="cb-profile-retry" onClick={() => setRetry(n => n + 1)}>Try again</button>}</div>
+        ) : (
+          <section className="cb-profile-card">
+            <div className="cb-profile-identity">
+              <div className="cb-profile-avatar">{name.charAt(0).toUpperCase()}</div>
+              <h2>{name}</h2><p>{userData?.email}</p>
+            </div>
+            <div className="cb-profile-heading"><h3>Personal Information</h3><span>Read only</span></div>
+            <div className="cb-profile-grid">
+              <label className="cb-profile-field">First Name<div className="cb-profile-input"><FaUser aria-hidden="true"/><input value={userData?.first_name || ""} readOnly /></div></label>
+              <label className="cb-profile-field">Last Name<div className="cb-profile-input"><FaUser aria-hidden="true"/><input value={userData?.last_name || ""} readOnly /></div></label>
+              <label className="cb-profile-field cb-profile-wide">Email Address<div className="cb-profile-input"><FaRegEnvelope aria-hidden="true"/><input type="email" value={userData?.email || ""} readOnly /></div></label>
+            </div>
+          </section>
+        )}
+        <section className="cb-profile-card cb-profile-session">
+          <div><h3>Account Session</h3><p>Sign out of your ChandlaBook account.</p></div>
+          <button type="button" className="cb-profile-logout" onClick={() => logOutUser()}><FaSignOutAlt aria-hidden="true"/> Logout</button>
+        </section>
       </div>
-
-      <button
-        className="btn btn-danger w-100 btn-lg rounded-pill"
-        onClick={() => logOutUser()}
-      >
-        Logout
-      </button>
     </AppLayout>
   );
 };
-
 export default Profile;

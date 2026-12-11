@@ -1,3 +1,5 @@
+import { FaUsers, FaFileExcel, FaDownload, FaUpload } from "react-icons/fa";
+import "./GuestHistory.css";
 import React, { useState, useRef } from "react";
 
 import AppLayout from "../layouts/AppLayout";
@@ -150,55 +152,15 @@ const GuestHistory = () => {
         selectedGuest
           ? selectedGuest.guest_name ||
             `${selectedGuest.first_name}  ${selectedGuest.surname}`
-          : "History"
+          : "Guest Directory"
       }
       showBack
       onBackClick={handleBackClick}
     >
       {!selectedGuest ? (
         <div>
-          {/* Bulk Import Section */}
-          <div className="mb-4 p-3 p-md-4 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-4 border border-blue-100 shadow-sm">
-            <div className="row align-items-center g-3">
-              {/* Title */}
-              <div className="col-12 col-lg">
-                <h6 className="fw-bold text-dark mb-0 d-flex align-items-center">
-                  📥 Bulk Import CSV Guests
-                </h6>
-              </div>
-
-              {/* Buttons */}
-              <div className="col-12 col-lg-auto">
-                <div className="d-flex flex-wrap gap-2 justify-content-lg-end">
-                  <a
-                    href="/sampleformat.xlsx"
-                    download="sample.xlsx"
-                    className="btn btn-sm text-white fw-semibold px-3 rounded-3"
-                    style={{
-                      background: "linear-gradient(135deg,#6c757d,#495057)",
-                      fontSize: "13px",
-                      minWidth: "140px",
-                    }}
-                  >
-                    Download Sample
-                  </a>
-
-                  <button
-                    onClick={toggleImportModal}
-                    className="btn btn-sm text-white fw-semibold px-3 rounded-3"
-                    style={{
-                      background: "linear-gradient(135deg,#0d6efd,#084298)",
-                      fontSize: "13px",
-                      minWidth: "120px",
-                    }}
-                  >
-                    Import CSV
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
+          <div className="gh-banner"><div><small>GUEST MANAGEMENT</small><h2>Guest Directory</h2><p>Manage guests and their contribution history.</p></div><FaUsers size={38}/></div>
+          <div className="gh-card gh-import"><div className="gh-person"><span className="gh-avatar"><FaFileExcel/></span><div><strong>Bulk Import Guests</strong><p>Import guests and contribution records.</p></div></div><div className="gh-actions"><a className="gh-btn" href="/sampleformat.xlsx" download="sample.xlsx"><FaDownload/> Download Sample</a><button className="gh-btn gh-primary" onClick={toggleImportModal}><FaUpload/> Import Excel</button></div></div>
           {/* Guest List */}
           <GuestList onSelectGuest={handleSelectGuest} />
         </div>
@@ -206,86 +168,7 @@ const GuestHistory = () => {
         <GuestRecords guest={selectedGuest} summary={summary} />
       )}
 
-      {/* CSV Import Modal */}
-      {showImportModal && (
-        <>
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black bg-opacity-50 z-40 flex items-center justify-center p-4"
-            onClick={toggleImportModal}
-          />
-
-          {/* Modal */}
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl shadow-2xl max-w-4xl max-h-[90vh] w-full mx-4 overflow-hidden">
-              {/* Header */}
-              <div className="bg-gradient-to-r from-indigo-600 to-purple-600 px-6 py-4 text-white">
-                <h2 className="text-2xl font-bold">📊 CSV Bulk Import</h2>
-                <p className="text-indigo-100">
-                  Upload guest records in CSV format
-                </p>
-              </div>
-
-              {/* Content */}
-              <div className="p-6 max-h-[60vh] overflow-y-auto">
-                {/* File Input */}
-                <div className="mb-6">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Select CSV File
-                  </label>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".xlsx"
-                    onChange={handleFileSelect}
-                    className="w-full px-4 py-3 border-2 border-dashed border-gray-300 rounded-xl focus:border-blue-500 focus:outline-none transition-all duration-200 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                  />
-                  {selectedFile && (
-                    <p className="mt-2 text-sm text-green-600 font-medium">
-                      ✅ {selectedFile.name} (
-                      {(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
-                    </p>
-                  )}
-                </div>
-
-                {/* Preview Table */}
-
-                {/* Status */}
-                {statusMessage && (
-                  <div
-                    className={`p-4 rounded-xl mb-4 text-sm font-medium ${
-                      statusType === "success"
-                        ? "bg-green-50 border border-green-200 text-green-800"
-                        : statusType === "error"
-                          ? "bg-red-50 border border-red-200 text-red-800"
-                          : "bg-blue-50 border border-blue-200 text-blue-800"
-                    }`}
-                  >
-                    {statusMessage}
-                  </div>
-                )}
-              </div>
-
-              {/* Footer */}
-              <div className="bg-gray-50 px-6 py-4 border-t border-gray-200 flex justify-end gap-3">
-                <button
-                  onClick={toggleImportModal}
-                  className="px-6 py-2.5 border border-gray-300 text-gray-700 font-semibold rounded-xl hover:bg-gray-50 transition-all duration-200"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={importData}
-                  disabled={!selectedFile}
-                  className="px-6 py-2.5 bg-gradient-to-r from-green-600 to-green-700 text-white font-semibold rounded-xl shadow-lg hover:from-green-700 hover:to-green-800 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 flex items-center gap-2"
-                >
-                  🚀 Import Data
-                </button>
-              </div>
-            </div>
-          </div>
-        </>
-      )}
+      {showImportModal && <div className="modal show d-block gh-modal" role="dialog" aria-modal="true" aria-label="Import guests"><div className="modal-dialog modal-dialog-centered"><div className="modal-content"><div className="modal-header"><h5>Import Guest Records</h5><button className="btn-close" onClick={toggleImportModal} disabled={statusMessage === "Importing..."}/></div><div className="modal-body"><p className="text-muted">Upload your completed Excel template (.xlsx).</p><input ref={fileInputRef} type="file" accept=".xlsx" onChange={handleFileSelect} className="form-control" disabled={statusMessage === "Importing..."}/>{selectedFile && <p className="mt-2">{selectedFile.name}</p>}{statusMessage && <div role="status" className={`alert mt-3 alert-${statusType === "error" ? "danger" : statusType === "success" ? "success" : "info"}`}>{statusMessage}</div>}</div><div className="modal-footer"><button className="gh-btn" onClick={toggleImportModal} disabled={statusMessage === "Importing..."}>Cancel</button><button className="gh-btn gh-primary" onClick={importData} disabled={!selectedFile || statusMessage === "Importing..." || statusType === "success" && !!statusMessage}>Import Data</button></div></div></div></div>}
     </AppLayout>
   );
 };
