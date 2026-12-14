@@ -1,145 +1,58 @@
-import { useNavigate } from "react-router-dom";
-import { useContext } from "react";
-import AuthContext from "../contexts/AuthContext";
-import logoImg from "../assets/image/cb7.png";
+import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { useNavigate, useLocation, NavLink } from 'react-router-dom';
+import { FaHome, FaPlus, FaUsers, FaCalendarAlt, FaRupeeSign, FaUserCircle, FaBars, FaTimes, FaArrowLeft } from 'react-icons/fa';
+import AuthContext from '../contexts/AuthContext';
+import logoImg from '../assets/image/cb7.png';
+import './AppLayout.css';
 
+// Update these paths to match your existing React Router configuration.
+const links = [
+  { label: 'Dashboard', short: 'Home', path: '/', Icon: FaHome },
+  { label: 'New Entry', short: 'Entry', path: '/add-record', Icon: FaPlus },
+  { label: 'Guest Record', short: 'Guests', path: '/guest-history', Icon: FaUsers },
+  { label: 'Events', short: 'Events', path: '/events', Icon: FaCalendarAlt },
+  { label: 'Expenses', short: 'Expenses', path: '/expenses', Icon: FaRupeeSign },
+  { label: 'Profile', short: 'Profile', path: '/profile', Icon: FaUserCircle },
+];
 type AppLayoutProps = {
-  title: string;
-  subtitle?: string;
-  showBack?: boolean;
-  showProfile?: boolean;
-  summaryCards?: React.ReactNode;
-  children: React.ReactNode;
-  onBackClick?: () => void;
+  title: string; subtitle?: string; showBack?: boolean; showProfile?: boolean;
+  summaryCards?: ReactNode; children: ReactNode; onBackClick?: () => void;
+  hideNavigation?: boolean;
 };
-
-
-
-const AppLayout = ({
-  title,
-  subtitle,
-  showBack,
-  showProfile,
-  summaryCards,
-  children,
-  onBackClick,
-}: AppLayoutProps) => {
+export default function AppLayout({ title, subtitle, showBack, summaryCards, children, onBackClick, hideNavigation }: AppLayoutProps) {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useContext(AuthContext);
-
-  return (
-    <div className="vh-100 bg-light d-flex justify-content-center p-0">
-      <div
-        className="w-100 bg-white shadow-sm d-flex flex-column"
-        style={{
-          maxWidth: "100%",
-          borderRadius: "0",
-          overflow: "hidden",
-        }}
-      >
-        {/* HEADER */}
-        <div
-          className="bg-white text-black position-relative d-flex flex-column justify-content-center shadow-sm flex-shrink-0"
-          style={{
-            padding: "16px 0",
-            minHeight: "60px",
-          }}
-        >
-          {showBack ? (
-            <div
-              className="position-absolute start-0 top-50 translate-middle-y ms-3"
-              onClick={() => (onBackClick ? onBackClick() : navigate(-1))}
-              style={{
-                width: "32px",
-                height: "32px",
-                borderRadius: "50%",
-                background: "rgba(0, 0, 0, 0.1)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-                fontSize: "18px",
-                fontWeight: "bold",
-                transition: "all 0.2s ease",
-                boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = "rgba(0, 0, 0, 0.2)";
-                e.currentTarget.style.transform = "scale(1.1)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = "rgba(0, 0, 0, 0.1)";
-                e.currentTarget.style.transform = "scale(1)";
-              }}
-            >
-              ←
-            </div>
-          ) : (
-            title === "ChandlaBook" && (
-              <div className="position-absolute start-0 top-50 translate-middle-y ms-3">
-                <img
-                  src={logoImg}
-                  alt="logo"
-                  style={{
-                    width: "55px",
-                    height: "55px",
-                    objectFit: "contain",
-                  }}
-                />
-              </div>
-            )
-          )}
-
-          {/* ✅ PROFILE ICON (only if showProfile=true) */}
-          {showProfile && (
-            <div
-              className="position-absolute end-0 top-50 translate-middle-y me-3"
-              onClick={() => navigate("/profile")}
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: "50%",
-                background: "#dc3545",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "white",
-                fontSize: "14px",
-                fontWeight: "bold",
-                cursor: "pointer",
-                transition: "all 0.2s ease",
-                boxShadow: "0 2px 8px rgba(220, 53, 69, 0.3)",
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = "scale(1.1)";
-                e.currentTarget.style.boxShadow =
-                  "0 4px 12px rgba(220, 53, 69, 0.4)";
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = "scale(1)";
-                e.currentTarget.style.boxShadow =
-                  "0 2px 8px rgba(220, 53, 69, 0.3)";
-              }}
-            >
-              {user?.first_name?.charAt(0)?.toUpperCase() || "U"}
-            </div>
-          )}
-
-          <div className="text-center px-3">
-            <h4 className="fw-semibold mb-1 fs-6">{title}</h4>
-            {subtitle && <p className="text-white-30 mb-0 small">{subtitle}</p>}
-          </div>
-
-          {summaryCards && <div className="px-3">{summaryCards}</div>}
+  const [drawer, setDrawer] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const showNav = !!user && !hideNavigation;
+  useEffect(() => { setDrawer(false); }, [location.pathname]);
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, []);
+  const toggleMenu = () => window.matchMedia('(min-width: 992px)').matches ? setCollapsed(v => !v) : setDrawer(v => !v);
+  return <div className={`cb-layout ${showNav ? 'cb-with-nav' : ''} ${collapsed ? 'cb-collapsed' : ''}`}>
+    {showNav && <>
+      {drawer && <button className="cb-overlay" aria-label="Close menu" onClick={() => setDrawer(false)} />}
+      <aside id="cb-sidebar" className={`cb-sidebar ${drawer ? 'cb-open' : ''}`}>
+        <div className="cb-brand"><img src={logoImg} alt="ChandlaBook logo"/><div><strong>ChandlaBook</strong><small>Event &amp; Gift Ledger</small></div><button className="cb-close" aria-label="Close menu" onClick={() => setDrawer(false)}><FaTimes/></button></div>
+        <nav aria-label="Main navigation">{links.map(({label,path,Icon}) => <NavLink key={path} to={path} end={path === '/'} title={label} className={({isActive}) => `cb-nav-link ${isActive ? 'cb-active' : ''}`}><Icon/><span>{label}</span></NavLink>)}</nav>
+      </aside>
+    </>}
+    <div className="cb-main">
+      <header className="cb-header">
+        <div className="cb-header-left">
+          {showNav && <button className="cb-icon-button" aria-label="Toggle navigation" aria-controls="cb-sidebar" onClick={toggleMenu}><FaBars/></button>}
+          {showBack && <button className="cb-icon-button" aria-label="Go back" onClick={() => onBackClick ? onBackClick() : navigate(-1)}><FaArrowLeft/></button>}
+          {!showNav && !showBack && <img className="cb-header-logo" src={logoImg} alt="ChandlaBook"/>}
+          <div className="cb-heading"><h1>{title}</h1>{subtitle && <p>{subtitle}</p>}</div>
         </div>
-
-        {/* SCROLLABLE CONTENT */}
-        <div className="flex-grow-1 overflow-auto" style={{ minHeight: 0 }}>
-          <div className="p-3 p-md-4 p-lg-5">{children}</div>
-        </div>
-      </div>
+        {/* {showProfile && <button className="cb-profile" onClick={() => navigate('/profile')} aria-label="Open profile"><span>{user?.first_name?.charAt(0)?.toUpperCase() || 'U'}</span><strong>{user?.first_name || 'Profile'}</strong></button>} */}
+      </header>
+      <main className="cb-content">{summaryCards && <div className="cb-summary">{summaryCards}</div>}{children}</main>
+      {showNav && <nav className="cb-bottom" aria-label="Mobile navigation">{links.slice(0,5).map(({short,path,Icon}) => <NavLink key={path} to={path} end={path === '/'} className={({isActive}) => isActive ? 'cb-active' : ''}><Icon/><span>{short}</span></NavLink>)}</nav>}
     </div>
-  );
-};
-
-export default AppLayout;
+  </div>;
+}

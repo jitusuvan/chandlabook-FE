@@ -7,11 +7,11 @@ import {
   FaChartLine,
   FaHeart,
   FaFire,
-  FaCircle,
+  FaCalendarAlt, FaCalendarPlus, FaEnvelope, FaSearch, FaPlus,
   FaEdit,
   FaTrash,
 } from "react-icons/fa";
-import SearchInput from "../components/ui/SearchInput";
+import "./EventsList.css";
 import Swal from "sweetalert2";
 import { toast } from "react-hot-toast";
 
@@ -31,7 +31,7 @@ const EventsList = () => {
   const { GetPaginatedData, Delete, Patch } = useApi();
   const { authToken } = useContext(AuthContext) || {};
   const [events, setEvents] = useState<Event[]>([]);
-  const [, setAllEvents] = useState<Event[]>([]);
+  const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -43,6 +43,9 @@ const EventsList = () => {
       if (!isLoadMore) {
         setLoading(true);
         setEvents([]);
+        setFailed(false);
+        setNextPage(null);
+        setHasMore(false);
       } else {
         setLoadingMore(true);
       }
@@ -55,6 +58,7 @@ const EventsList = () => {
             Authorization: `Bearer ${authToken?.access}`,
           },
         });
+        if (!response.ok) throw new Error("Unable to load events");
         result = await response.json();
         result = {
           data: result.results,
@@ -70,16 +74,15 @@ const EventsList = () => {
         setEvents((prev) => [...prev, ...(result.data || [])]);
       } else {
         setEvents(result.data || []);
-        if (!searchQuery.trim()) {
-          setAllEvents(result.data || []);
-        }
+
       }
 
       setNextPage(result.nextPage);
       setHasMore(!!result.nextPage);
     } catch (error) {
       console.error("Failed to fetch events", error);
-      if (!isLoadMore) setEvents([]);
+      if (!isLoadMore) { setEvents([]); setFailed(true); }
+      else toast.error("Unable to load more events");
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -97,16 +100,17 @@ const EventsList = () => {
   }, [searchQuery]);
 
   const handleEdit = async (event: Event) => {
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch] || ch));
     const { value: formValues } = await Swal.fire({
       title: "Edit Event",
       html: `
         <div class="mb-3">
           <label class="form-label">Event Name</label>
-          <input id="swal-input1" class="form-control" value="${event.name}">
+          <input id="swal-input1" class="form-control" value="${escapeHtml(event.name)}">
         </div>
         <div class="mb-3">
           <label class="form-label">Event Date</label>
-          <input id="swal-input2" type="date" class="form-control" value="${event.date}">
+          <input id="swal-input2" type="date" class="form-control" value="${escapeHtml(event.date)}">
         </div>
         <div class="mb-3">
           <label class="form-label">Event Type</label>
@@ -117,7 +121,7 @@ const EventsList = () => {
         </div>
         <div class="mb-3" id="bride-groom-div" style="display: ${event.event_type === "marriage" ? "block" : "none"}">
           <label class="form-label">Bride & Groom Name</label>
-          <input id="swal-input4" class="form-control" value="${event.bride_groom_name || ""}">
+          <input id="swal-input4" class="form-control" value="${escapeHtml(event.bride_groom_name || "")}">
         </div>
       `,
       focusConfirm: false,
@@ -150,7 +154,7 @@ const EventsList = () => {
           document.getElementById("swal-input4") as HTMLInputElement
         ).value;
 
-        if (!name || !date) {
+        if (!name.trim() || !date || (event_type === "marriage" && !bride_groom_name.trim())) {
           Swal.showValidationMessage("Please fill all required fields");
           return false;
         }
@@ -193,205 +197,35 @@ const EventsList = () => {
     }
   };
 
-  const handleSearch = (query: string) => {
-    setSearchQuery(query);
-  };
 
   const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString("en-IN", {
+    return new Date(dateString.length === 10 ? dateString + "T00:00:00" : dateString).toLocaleDateString("en-IN", {
       day: "2-digit",
       month: "short",
       year: "numeric",
     });
   };
 
-  const getEventTypeIcon = (eventType: string) => {
-    return eventType === "marriage" ? (
-      <FaHeart className="text-danger" />
-    ) : (
-      <FaFire className="text-warning" />
-    );
-  };
-
-  const getSelectTypeBadge = (selectType: string) => {
-    return selectType === "mukel" ? (
-      <FaCircle className="text-danger" size={8} />
-    ) : (
-      <FaCircle className="text-success" size={8} />
-    );
-  };
-
+  const money = (amount?: number) => amount == null ? "—" : Number(amount).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });
   return (
     <AppLayout title="Events" showBack>
-      <div className="mb-3">
-        <SearchInput
-          placeholder="Search events..."
-          value={searchQuery}
-          onChange={handleSearch}
-        />
+      <div className="el-page">
+        <header className="el-banner"><div><h1>My Events</h1><p>Manage your special occasions and celebrations.</p></div><FaCalendarPlus aria-hidden="true" /></header>
+        <div className="el-stats">
+          {[{ label: "Loaded events", value: events.length, Icon: FaCalendarAlt, tone: "red" }, { label: "Chandlo", value: events.filter(e => e.event_type === "chandlo").length, Icon: FaFire, tone: "gold" }, { label: "Marriage", value: events.filter(e => e.event_type === "marriage").length, Icon: FaHeart, tone: "blue" }].map(({label,value,Icon,tone}) => <div className="el-stat" key={label}><span className={`el-icon el-${tone}`}><Icon/></span><div><small>{label}</small><strong>{loading || failed ? "—" : value}</strong></div></div>)}
+        </div>
+        <div className="el-toolbar"><div className="el-search"><FaSearch/><input aria-label="Search events" placeholder="Search events..." value={searchQuery} onChange={e=>setSearchQuery(e.target.value)}/></div><button className="el-primary" onClick={()=>navigate("/create-event")}><FaPlus/> Create Event</button></div>
+        {loading ? <div className="el-empty" role="status"><span className="spinner-border text-danger"/> <p>Loading events...</p></div> : failed ? <div className="el-empty"><p>Unable to load events.</p><button className="el-primary" onClick={()=>fetchEvents()}>Retry</button></div> : !events.length ? <div className="el-empty"><FaCalendarAlt/><h3>{searchQuery ? "No matching events" : "No events yet"}</h3><p>{searchQuery ? "Try another search." : "Create your first special occasion."}</p><button className="el-primary" onClick={()=>searchQuery ? setSearchQuery("") : navigate("/create-event")}>{searchQuery ? "Clear search" : "Create Event"}</button></div> : <div className="el-grid">
+          {events.map(event => <article className="el-card" key={event.id}>
+            <div className="el-card-head"><span className={`el-icon ${event.event_type === "marriage" ? "el-red" : "el-gold"}`}>{event.event_type === "marriage" ? <FaHeart/> : <FaFire/>}</span><div className="el-name"><h2>{event.name}</h2><p><FaCalendarAlt/> {formatDate(event.date)}</p></div><span className={`el-status ${event.select_type === "mukel" ? "el-red" : "el-green"}`}>{event.select_type}</span></div>
+            <div className="el-meta"><span>{event.event_type}</span>{event.bride_groom_name && <span>{event.bride_groom_name}</span>}</div>
+            <div className="el-amount"><small>Total contribution</small><strong className={event.select_type === "mukel" ? "el-paid" : ""}>{money(event.total_amount)}</strong></div>
+            <div className="el-actions"><button className="el-blue" onClick={()=>navigate("/invitation",{state:{eventId:event.id}})}><FaEnvelope/> Invite</button><button className="el-green" onClick={()=>navigate("/event-expenses",{state:{eventId:event.id}})}><FaChartLine/> Expenses</button><button className="el-edit" aria-label={`Edit ${event.name}`} title="Edit event" onClick={()=>handleEdit(event)}><FaEdit/></button><button className="el-red" aria-label={`Delete ${event.name}`} title="Delete event" onClick={()=>handleDelete(event)}><FaTrash/></button></div>
+          </article>)}
+        </div>}
+        {hasMore && events.length > 0 && <div className="el-more"><button className="el-primary" disabled={loadingMore} onClick={loadMoreEvents}>{loadingMore ? "Loading..." : "Load More Events"}</button></div>}
       </div>
-
-      {/* Create Event Button */}
-      <div className="text-end mb-3">
-        <button
-          className="btn btn-danger btn-sm rounded-pill"
-          onClick={() => navigate("/create-event")}
-        >
-          + Create Event
-        </button>
-      </div>
-
-      {/* Events List */}
-      {loading ? (
-        <div className="text-center py-4">
-          <div className="spinner-border text-danger" role="status">
-            <span className="visually-hidden">Loading...</span>
-          </div>
-        </div>
-      ) : events.length === 0 ? (
-        <div className="text-center py-4">
-          <div className="text-muted mb-3">
-            {searchQuery
-              ? `No events found for "${searchQuery}"`
-              : "No events created yet"}
-          </div>
-          {!searchQuery && (
-            <button
-              className="btn btn-outline-danger rounded-pill"
-              onClick={() => navigate("/create-event")}
-            >
-              Create Your First Event
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {events.map((event) => (
-            <div
-              key={event.id}
-              className="card border-0 shadow-sm rounded-4 mb-3"
-              style={{ cursor: "pointer" }}
-              onClick={() => {
-               
-              }}
-            >
-              <div className="card-body p-3">
-                <div className="d-flex justify-content-between align-items-start mb-2">
-                  <div className="d-flex align-items-center">
-                    <span className="me-2 fs-4">
-                      {getEventTypeIcon(event.event_type)}
-                    </span>
-                    <div>
-                      <h6 className="fw-bold mb-0">{event.name}</h6>
-                      <small className="text-muted">
-                        {formatDate(event.date)}
-                      </small>
-                    </div>
-                  </div>
-                  <div className="d-flex align-items-center">
-                    <span className="me-1">
-                      {getSelectTypeBadge(event.select_type)}
-                    </span>
-                    <small className="text-muted text-capitalize">
-                      {event.select_type}
-                    </small>
-                  </div>
-                </div>
-
-                <div className="d-flex justify-content-between align-items-center mb-3">
-                  <div>
-                    <span className="badge bg-light text-dark text-capitalize rounded-pill px-3">
-                      {event.event_type}
-                    </span>
-                    {event.bride_groom_name && (
-                      <span className="ms-2 text-muted small">
-                        {event.bride_groom_name}
-                      </span>
-                    )}
-                    {event.total_amount && (
-                      <span className="ms-2 fw-bold text-success">
-                        ₹{event.total_amount.toLocaleString()}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="d-flex gap-2">
-                  <button
-                    className="btn btn-primary btn-sm rounded-pill flex-fill d-flex align-items-center justify-content-center"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate("/invitation", {
-                        state: { eventId: event.id },
-                      });
-                    }}
-                  >
-                    <span className="fw-semibold">✉️ Invite</span>
-                  </button>
-                  <button
-                    className="btn btn-success btn-sm rounded-pill flex-fill d-flex align-items-center justify-content-center"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      navigate("/event-expenses", {
-                        state: { eventId: event.id },
-                      });
-                    }}
-                  >
-                    <FaChartLine className="me-2" size={12} />
-                    <span className="fw-semibold">Expenses</span>
-                  </button>
-                  <button
-                    className="btn btn-warning btn-sm rounded-pill d-flex align-items-center justify-content-center"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleEdit(event);
-                    }}
-                  >
-                    <FaEdit size={12} />
-                  </button>
-                  <button
-                    className="btn btn-danger btn-sm rounded-pill d-flex align-items-center justify-content-center"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDelete(event);
-                    }}
-                  >
-                    <FaTrash size={12} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Load More Button */}
-      {hasMore && events.length > 0 && (
-        <div className="text-center mt-3">
-          <button
-            className="btn btn-outline-danger rounded-pill"
-            onClick={loadMoreEvents}
-            disabled={loadingMore}
-          >
-            {loadingMore ? (
-              <>
-                <div
-                  className="spinner-border spinner-border-sm me-2"
-                  role="status"
-                >
-                  <span className="visually-hidden">Loading...</span>
-                </div>
-                Loading...
-              </>
-            ) : (
-              "Load More Events"
-            )}
-          </button>
-        </div>
-      )}
     </AppLayout>
   );
 };
-
 export default EventsList;

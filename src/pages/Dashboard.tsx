@@ -1,13 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import AppLayout from "../layouts/AppLayout";
-import DashboardCard from "../components/ui/DashboardCard";
+import "./Dashboard.css";
+import { FaFileAlt, FaBalanceScale, FaBolt, FaChartPie, FaList, FaArrowDown, FaArrowUp } from "react-icons/fa";
 import {
   FaPlus,
   FaUsers,
   FaCalendarAlt,
   FaRupeeSign,
   FaClock,
-  FaCalendarDay,
   FaChevronDown
 } from "react-icons/fa";
 import { useState, useEffect } from "react";
@@ -50,7 +50,7 @@ const Dashboard = () => {
   const [hasMoreUpcoming, setHasMoreUpcoming] = useState(false);
   const [loadingMoreToday, setLoadingMoreToday] = useState(false);
   const [loadingMoreUpcoming, setLoadingMoreUpcoming] = useState(false);
-  const [activeTab, setActiveTab] = useState<"today" | "upcoming">("today");
+
 const [summary, setSummary] = useState<DashboardSummary>({
   total_events: 0,
   total_guests: 0,
@@ -84,8 +84,7 @@ const [summary, setSummary] = useState<DashboardSummary>({
 
   useEffect(() => {
     fetchDashboardSummary();
-    fetchTodayEvents();
-    fetchUpcomingEvents();
+    Promise.all([fetchTodayEvents(), fetchUpcomingEvents()]).finally(() => setLoadingEvents(false));
   }, []);
 const fetchTodayEvents = async () => {
   try {
@@ -104,8 +103,6 @@ const fetchUpcomingEvents = async () => {
     setHasMoreUpcoming(!!result.nextPage);
   } catch (error) {
     console.error("Upcoming API Error ❌", error);
-  } finally {
-    setLoadingEvents(false);
   }
 };
 
@@ -139,196 +136,53 @@ const loadMoreUpcoming = async () => {
   }
 };
 
-  return (
-    <AppLayout title="ChandlaBook" showProfile={true}>
-      
-      {/* 🔴 SUMMARY CARD */}
-      <div className="card border-0 shadow-sm mb-4 bg-danger text-white rounded-4">
-        <div className="card-body p-3 p-md-4">
-          <div className="d-flex justify-content-between">
-            <div className="text-center flex-fill">
-              <small className="opacity-75">ACTIVE EVENTS</small>
-              <div className="fw-semibold fs-5 fs-md-4">{loading ? "--" : summary.total_events}</div>
-            </div>
-            <div className="text-center flex-fill">
-              <small className="opacity-75">TOTAL GUESTS</small>
-              <div className="fw-semibold fs-5 fs-md-4">{loading ? "--" : summary.total_guests}</div>
-            </div>
-          </div>
+  const money = (value: number | string) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(Number(value) || 0);
+  const received = Math.max(0, Number(summary.aavel_total) || 0);
+  const paid = Math.max(0, Number(summary.mukel_total) || 0);
+  const percent = received + paid ? received / (received + paid) * 100 : 0;
+  const metrics = [
+    { label: "Total Events", value: summary.total_events, Icon: FaCalendarAlt, tone: "red" },
+    { label: "Total Guests", value: summary.total_guests, Icon: FaUsers, tone: "blue" },
+    { label: "Total Records", value: summary.total_records, Icon: FaFileAlt, tone: "gold" },
+    { label: "Aavel (Received)", value: money(summary.aavel_total), Icon: FaArrowDown, tone: "green" },
+    { label: "Mukel (Paid)", value: money(summary.mukel_total), Icon: FaArrowUp, tone: "red" },
+    { label: "Difference", value: money(summary.difference), Icon: FaBalanceScale, tone: Number(summary.difference) < 0 ? "red" : "green" },
+  ];
+  const actions = [
+    { label: "New Entry", path: "/add-record", Icon: FaPlus, tone: "red" },
+    { label: "Guest Record", path: "/guest-history", Icon: FaUsers, tone: "blue" },
+    { label: "Events", path: "/events", Icon: FaCalendarAlt, tone: "green" },
+    { label: "Expenses", path: "/expenses", Icon: FaRupeeSign, tone: "purple" },
+  ];
+  const eventName = (r: EventRecord) => r.event_type === "chandlo" ? "Chandlo" : r.event_type === "marriage" ? "Marriage" : r.event_type;
+  const dateLabel = (date: string) => new Date(date.slice(0,10) + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const renderRecords = (items: EventRecord[], upcoming: boolean) => (
+    <section className="cbd-panel">
+      <h2>{upcoming ? <FaCalendarAlt /> : <FaList />} {upcoming ? "Upcoming Events" : "Today's Transactions"}</h2>
+      {loadingEvents ? <p className="cbd-empty">Loading...</p> : !items.length ? <p className="cbd-empty">{upcoming ? "No upcoming events" : "No transactions today"}</p> : (
+        <div className="cbd-records">
+          <div className="cbd-record cbd-table-head"><span>Guest / Event</span><span>Type</span><span>Amount</span><span>Date</span></div>
+          {items.map(r => <div className="cbd-record" key={r.id}>
+            <div className="cbd-person"><span className="cbd-person-icon"><FaUsers /></span><div><strong>{r.guest_name}</strong><small>{eventName(r)}{r.bride_groom && ` · ${r.bride_groom}`}</small></div></div>
+            <div><span className={`cbd-tag ${r.select === "aavel" ? "green" : "red"}`}>{r.select === "aavel" ? "Aavel" : "Mukel"}</span>{r.pay_later && <small className="cbd-pending"><FaClock /> Pay Later</small>}</div>
+            <strong className={r.select === "aavel" ? "cbd-in" : "cbd-out"}>{money(r.amount)}</strong>
+            <small>{dateLabel(r.date)}</small>
+          </div>)}
         </div>
-      </div>
-
-      {/* ⚡ QUICK ACTIONS */}
-      <h6 className="fw-semibold mb-2">Quick Actions</h6>
-
-      <div className="row g-2 g-md-3 mb-3">
-        <DashboardCard
-          icon={<FaPlus />}
-          label="New Entry"
-          color="danger"
-          onClick={() => navigate("/add-record")}
-        />
-
-       <DashboardCard
-          icon={<FaUsers />}
-          label="Guest Record"
-          color="primary"
-          onClick={() => navigate("/guest-history")}
-        />
-
-        <DashboardCard
-          icon={<FaCalendarAlt />}
-          label="Events"
-          color="info"
-          onClick={() => navigate("/events")}
-        />
-        
-
-        <DashboardCard
-          icon={<FaRupeeSign />}
-          label="Expenses"
-          color="warning"
-          onClick={() => navigate("/expenses")}
-        />
-      </div>
-
-      {/* 📅 TABS */}
-      <div className="mt-4">
-        <div className="d-flex gap-2 gap-md-3 mb-3">
-          <button 
-            className={`btn btn-sm rounded-pill flex-fill d-flex align-items-center justify-content-center ${activeTab === "today" ? "btn-primary" : "btn-outline-primary"}`}
-            onClick={() => setActiveTab("today")}
-            style={{ padding: "8px 16px", fontSize: "14px", fontWeight: "500" }}
-          >
-            <FaCalendarDay className="me-2" size={14} />
-            Today
-          </button>
-          <button 
-            className={`btn btn-sm rounded-pill flex-fill d-flex align-items-center justify-content-center ${activeTab === "upcoming" ? "btn-warning" : "btn-outline-warning"}`}
-            onClick={() => setActiveTab("upcoming")}
-            style={{ padding: "8px 16px", fontSize: "14px", fontWeight: "500" }}
-          >
-            <FaClock className="me-2" size={14} />
-            Upcoming
-          </button>
-        </div>
-
-        {activeTab === "today" ? (
-          <div>
-            {loadingEvents ? (
-              <div className="text-center py-3 text-muted">Loading...</div>
-            ) : todayEvents.length === 0 ? (
-              <div className="card border-0 shadow-sm rounded-4 bg-light">
-                <div className="card-body text-center py-4 text-muted">No events today</div>
-              </div>
-            ) : (
-              <>
-                <div className="row g-3 g-md-4">
-                  {todayEvents.map((event) => (
-                    <div key={event.id} className="col-12 col-md-6 col-lg-4">
-                      <div className="card shadow-sm rounded-4 border-start border-primary border-4">
-                        <div className="card-body p-3 p-md-4">
-                          <div className="d-flex justify-content-between align-items-start">
-                            <div className="flex-grow-1">
-                              <h6 className="fw-bold mb-1">{event.guest_name}</h6>
-                              <small className="text-muted d-block">
-                                {event.event_type === "chandlo" ? "Chandlo" : "Marriage"}
-                                {event.bride_groom && ` - ${event.bride_groom}`}
-                              </small>
-                              <div className="d-flex align-items-center gap-2 mt-2">
-                                <span className={`badge ${event.select === "aavel" ? "bg-success" : "bg-danger"}`}>
-                                  {event.select === "aavel" ? "Aavel" : "Mukel"}
-                                </span>
-                                <span className="fw-bold text-success">₹{event.amount}</span>
-                                {event.pay_later && (
-                                  <span className="badge bg-warning text-dark">
-                                    <FaClock className="me-1" size={10} />Pay Later
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {hasMoreToday && (
-                  <div className="text-center mt-3">
-                    <button 
-                      className="btn btn-outline-primary btn-sm rounded-pill"
-                      onClick={loadMoreToday}
-                      disabled={loadingMoreToday}
-                    >
-                      {loadingMoreToday ? "Loading..." : <><FaChevronDown className="me-1" />Load More</>}
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        ) : (
-          <div>
-            {loadingEvents ? (
-              <div className="text-center py-3 text-muted">Loading...</div>
-            ) : upcomingEvents.length === 0 ? (
-              <div className="card border-0 shadow-sm rounded-4 bg-light">
-                <div className="card-body text-center py-4 text-muted">No upcoming events</div>
-              </div>
-            ) : (
-              <>
-                <div className="row g-3 g-md-4">
-                  {upcomingEvents.map((event) => (
-                    <div key={event.id} className="col-12 col-md-6 col-lg-4">
-                      <div className="card shadow-sm rounded-4 border-start border-warning border-4">
-                        <div className="card-body p-3 p-md-4">
-                          <div className="d-flex justify-content-between align-items-start">
-                            <div className="flex-grow-1">
-                              <h6 className="fw-bold mb-1">{event.guest_name}</h6>
-                              <small className="text-muted d-block mb-1">
-                                {event.event_type === "chandlo" ? "Chandlo" : "Marriage"}
-                                {event.bride_groom && ` - ${event.bride_groom}`}
-                              </small>
-                              <small className="text-muted d-block mb-2">
-                                <FaCalendarAlt className="me-1" size={10} />
-                                {new Date(event.date).toLocaleDateString()}
-                              </small>
-                              <div className="d-flex align-items-center gap-2">
-                                <span className={`badge ${event.select === "aavel" ? "bg-success" : "bg-danger"}`}>
-                                  {event.select === "aavel" ? "Aavel" : "Mukel"}
-                                </span>
-                                <span className="fw-bold text-success">₹{event.amount}</span>
-                                {event.pay_later && (
-                                  <span className="badge bg-warning text-dark">
-                                    <FaClock className="me-1" size={10} />Pay Later
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                {hasMoreUpcoming && (
-                  <div className="text-center mt-3">
-                    <button 
-                      className="btn btn-outline-warning btn-sm rounded-pill"
-                      onClick={loadMoreUpcoming}
-                      disabled={loadingMoreUpcoming}
-                    >
-                      {loadingMoreUpcoming ? "Loading..." : <><FaChevronDown className="me-1" />Load More</>}
-                    </button>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
-      </div>
-    </AppLayout>
+      )}
+      {(upcoming ? hasMoreUpcoming : hasMoreToday) && <button type="button" className="cbd-more" onClick={upcoming ? loadMoreUpcoming : loadMoreToday} disabled={upcoming ? loadingMoreUpcoming : loadingMoreToday}>{(upcoming ? loadingMoreUpcoming : loadingMoreToday) ? "Loading..." : <><FaChevronDown /> Load More</>}</button>}
+    </section>
   );
+  return <AppLayout title="ChandlaBook" showProfile>
+    <div className="cbd">
+      <section className="cbd-banner"><div><span>EVENT & GIFT LEDGER</span><h1>ChandlaBook</h1><p>Your personal ledger for Chandlo & Marriage events</p></div><div className="cbd-banner-art" aria-hidden="true">❋</div></section>
+      <div className="cbd-metrics">{metrics.map(({label,value,Icon,tone}) => <div className={`cbd-metric ${tone}`} key={label}><Icon /><small>{label}</small><strong>{loading ? "—" : value}</strong></div>)}</div>
+      <div className="cbd-middle">
+        <section className="cbd-panel"><h2><FaBolt /> Quick Actions</h2><div className="cbd-actions">{actions.map(({label,path,Icon,tone}) => <button type="button" className={`cbd-action ${tone}`} key={path} onClick={() => navigate(path)}><span><Icon /></span>{label}</button>)}</div></section>
+        <section className="cbd-panel"><h2><FaChartPie /> Amount Overview</h2><div className="cbd-chart"><div className="cbd-donut" role="img" aria-label={`Received ${Math.round(percent)} percent`} style={{background: received + paid ? `conic-gradient(#16a36a 0% ${percent}%, #dc3545 ${percent}% 100%)` : "#e5e7eb"}}><div><strong>{loading ? "—" : money(summary.total_amount)}</strong><small>Total Amount</small></div></div><div className="cbd-legend"><div><i className="green-dot"/> <span>Aavel (Received)<strong>{money(received)} ({Math.round(percent)}%)</strong></span></div><div><i className="red-dot"/> <span>Mukel (Paid)<strong>{money(paid)} ({received + paid ? 100 - Math.round(percent) : 0}%)</strong></span></div></div></div></section>
+      </div>
+      <div className="cbd-bottom">{renderRecords(todayEvents,false)}{renderRecords(upcomingEvents,true)}</div>
+    </div>
+  </AppLayout>;
 };
-
 export default Dashboard;

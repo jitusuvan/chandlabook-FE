@@ -2,8 +2,8 @@ import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import useApi from "../hooks/useApi";
 import { confirmDelete } from "../utils/sweetAlert";
-import SearchInput from "../components/ui/SearchInput";
-import { FaSearch, FaEdit, FaTrash, FaUser, FaMapMarkerAlt } from "react-icons/fa";
+import "./GuestHistory.css";
+import { FaSearch, FaEdit, FaTrash, FaUser, FaMapMarkerAlt, FaChevronRight } from "react-icons/fa";
 
 interface Guest {
   id: string;
@@ -60,6 +60,7 @@ const GuestList = ({ onSelectGuest }: GuestListProps) => {
     try {
       const result = await GetPaginatedData("guest", { page: currentPage + 1 });
       setGuests(prev => [...prev, ...result.data]);
+      setAllGuests(prev => [...prev, ...result.data]);
       setCurrentPage(prev => prev + 1);
       setHasNextPage(!!result.nextPage);
     } catch (error) {
@@ -107,6 +108,7 @@ const GuestList = ({ onSelectGuest }: GuestListProps) => {
           : guest
       ));
       
+      setAllGuests(prev => prev.map(g => g.id === editingGuest.id ? { ...g, ...editForm } : g));
       setEditingGuest(null);
       toast.success("Guest updated successfully!");
     } catch (error: any) {
@@ -122,107 +124,18 @@ const GuestList = ({ onSelectGuest }: GuestListProps) => {
       await Delete("guest", guestId);
       
       setGuests(guests.filter(guest => guest.id !== guestId));
+      setAllGuests(prev => prev.filter(g => g.id !== guestId));
       toast.success("Guest deleted successfully!");
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to delete guest");
     }
   };
 
-  if (loading) {
-    return <div className="text-center py-5">Loading...</div>;
-  }
-
-  if (guests.length === 0 && !loading && searchQuery.trim().length >= 2) {
-    return (
-      <>
-        <div className="input-group input-group-lg mb-3">
-          <span className="input-group-text bg-white border-end-0">
-            <FaSearch className="text-muted" />
-          </span>
-          <input
-            className="form-control border-start-0 rounded-end-4"
-            placeholder="Search by name..."
-            value={searchQuery}
-            onChange={(e) => handleSearch(e.target.value)}
-          />
-        </div>
-        <div className="text-center py-5 text-muted">
-          No guests found for "{searchQuery}"
-        </div>
-      </>
-    );
-  }
-
-  if (guests.length === 0 && !loading) {
-    return <div className="text-center py-5 text-muted">No guests found</div>;
-  }
-
   return (
-    <>
-      <div className="mb-3">
-          <SearchInput
-            placeholder="Search by name..."
-            value={searchQuery}
-            onChange={handleSearch}
-          />
-      </div>
-
-      {guests.map((guest) => (
-        <div
-          key={guest.id}
-          className="card border-0 shadow-sm rounded-4 mb-3"
-          style={{ transition: "all 0.2s ease" }}
-        >
-          <div className="card-body p-3">
-            <div 
-              className="cursor-pointer"
-              onClick={() => onSelectGuest(guest)}
-              style={{ cursor: "pointer" }}
-            >
-              <div className="d-flex align-items-center mb-2">
-                <div className="bg-primary rounded-circle p-2 me-3">
-                  <FaUser className="text-white" size={16} />
-                </div>
-                <div className="flex-grow-1">
-                  <h6 className="mb-1 fw-bold">
-                    {guest.first_name} {guest.last_name} {guest.surname}
-                  </h6>
-                  <div className="d-flex align-items-center text-muted small">
-                    <FaMapMarkerAlt className="me-1" size={12} />
-                    <span className="me-3">{guest.city}</span>
-                    {/* <FaPhone className="me-1" size={12} /> */}
-                    <span>{guest.mobile_no}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <div className="d-flex gap-2">
-              <button 
-                className="btn btn-outline-primary btn-sm rounded-pill flex-fill d-flex align-items-center justify-content-center"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleEditGuest(guest);
-                }}
-              >
-                <FaEdit className="me-1" size={12} />
-                <span>Edit</span>
-              </button>
-              <button 
-                className="btn btn-outline-danger btn-sm rounded-pill flex-fill d-flex align-items-center justify-content-center"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleDeleteGuest(guest.id);
-                }}
-              >
-                <FaTrash className="me-1" size={12} />
-                <span>Delete</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      ))}
-      
+    <div className="gh-card">
+      <div className="gh-heading"><h3>All Guests</h3><small>{guests.length} guests loaded</small></div>
+      <div className="gh-search"><FaSearch/><input aria-label="Search guests" placeholder="Search by name..." value={searchQuery} onChange={e => handleSearch(e.target.value)}/></div>
+      {loading ? <div className="gh-empty">Loading guests...</div> : !guests.length ? <div className="gh-empty"><FaUser/><p>No guests found</p></div> : <div className="gh-table-wrap"><table className="gh-table"><thead><tr><th>Guest Name</th><th>City</th><th>Mobile</th><th>Actions</th></tr></thead><tbody>{guests.map(guest => <tr key={guest.id}><td data-label="Guest"><button className="gh-person gh-link" onClick={() => onSelectGuest(guest)}><span className="gh-avatar">{guest.first_name?.charAt(0).toUpperCase() || "G"}</span><span><strong>{guest.first_name} {guest.last_name} {guest.surname}</strong><small>View history</small></span></button></td><td data-label="City"><FaMapMarkerAlt/> {guest.city || "—"}</td><td data-label="Mobile">{guest.mobile_no || "—"}</td><td data-label="Actions"><div className="gh-actions"><button className="gh-action gh-blue" title="Edit guest" aria-label="Edit guest" onClick={() => handleEditGuest(guest)}><FaEdit/></button><button className="gh-action gh-red" title="Delete guest" aria-label="Delete guest" onClick={() => handleDeleteGuest(guest.id)}><FaTrash/></button><button className="gh-action" aria-label="View history" onClick={() => onSelectGuest(guest)}><FaChevronRight/></button></div></td></tr>)}</tbody></table></div>}
       {hasNextPage && !searchQuery && (
         <div className="text-center mt-3">
           <button 
@@ -237,8 +150,8 @@ const GuestList = ({ onSelectGuest }: GuestListProps) => {
       
       {/* Edit Modal */}
       {editingGuest && (
-        <div className="modal show d-block" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
-          <div className="modal-dialog">
+        <div className="modal show d-block gh-modal" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
+          <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div className="modal-content">
               <div className="modal-header">
                 <h5 className="modal-title">Edit Guest</h5>
@@ -297,7 +210,7 @@ const GuestList = ({ onSelectGuest }: GuestListProps) => {
                   Cancel
                 </button>
                 <button 
-                  className="btn btn-primary" 
+                  className="gh-btn gh-primary" 
                   onClick={handleUpdateGuest}
                 >
                   Update
@@ -307,7 +220,7 @@ const GuestList = ({ onSelectGuest }: GuestListProps) => {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 };
 

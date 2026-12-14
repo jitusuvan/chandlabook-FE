@@ -1,3 +1,5 @@
+import { FaUserPlus, FaCalendarAlt, FaReceipt, FaPlus, FaCheck, FaClock, FaArrowDown, FaArrowUp, FaRing, FaFire, FaTrash } from "react-icons/fa";
+import "./AddRecord.css";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import AppLayout from "../layouts/AppLayout";
@@ -30,6 +32,7 @@ interface Event {
 
 const AddRecord = () => {
   const { Post, GetPaginatedData } = useApi();
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showGuestForm, setShowGuestForm] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<Guest[]>([]);
@@ -117,6 +120,7 @@ const handleSelectEvent = (event: Event) => {
   };
 
   const handleSubmit = async () => {
+    if (isSubmitting) return;
     setErrors({});
 
     // Validate guest data if creating new guest
@@ -161,6 +165,7 @@ const handleSelectEvent = (event: Event) => {
       return;
     }
 
+    setIsSubmitting(true);
     try {
       let guestId: string;
 
@@ -198,6 +203,7 @@ const handleSelectEvent = (event: Event) => {
       );
 
       toast.success(`${records.length} record(s) created!`);
+      setSelectedEvent(null);
       setShowGuestForm(false);
       setSelectedGuest(null);
       setSearchQuery("");
@@ -206,520 +212,53 @@ const handleSelectEvent = (event: Event) => {
       setErrors({});
     } catch (error: any) {
       toast.error(error.response?.data?.message || "Failed to create guest/record");
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
+  const total = records.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  const ready = showGuestForm || !!selectedGuest;
+  const resetEvent = () => {
+    setSelectedEvent(null);
+    setRecords([{ date: "", amount: "", select: "mukel", event: "chandlo", bride_groom: "", pay_later: false }]);
+  };
   return (
     <AppLayout title="Add Record" showBack>
-      
-      {/* 🔍 SEARCH GUEST */}
-      {!showGuestForm && !selectedGuest && (
-        <div className="mb-4">
-          <label className="form-label fw-semibold">Search Guest</label>
-          <SearchInput
-            placeholder="Search by name..."
-            value={searchQuery}
-            onChange={handleSearch}
-          />
-
-          {/* Search Results */}
-          {searchQuery.trim().length >= 2 && (
-            <div className="border rounded mt-2" style={{ maxHeight: "300px", overflowY: "auto" }}>
-              {searchResults.length > 0 ? (
-                searchResults.map((guest) => (
-                  <div
-                    key={guest.id}
-                    className="p-3 border-bottom"
-                    style={{ cursor: "pointer" }}
-                    onClick={() => handleSelectGuest(guest)}
-                  >
-                    <div className="fw-bold">
-                      {guest.first_name} {guest.last_name} {guest.surname}
-                    </div>
-                    <small className="text-muted">{guest.city}</small>
-                  </div>
-                ))
-              ) : (
-                <div className="p-3 text-center text-muted">
-                  No guests found for "{searchQuery}"
-                </div>
-              )}
+      <div className="ar-page">
+        <header className="ar-hero"><div><small>CONTRIBUTION MANAGEMENT</small><h2>Add New Record</h2><p>Record Chandlo and Marriage contributions easily.</p></div><FaReceipt /></header>
+        <fieldset disabled={isSubmitting} className="ar-fieldset">
+        <section className="ar-card">
+          <div className="ar-heading"><span className="ar-icon"><FaUserPlus /></span><div><h3>Guest Information</h3><p>{showGuestForm ? "Enter new guest details" : "Find an existing guest"}</p></div>{showGuestForm && <button type="button" className="ar-link" onClick={() => {setShowGuestForm(false); setErrors({});}}>Search existing guest</button>}</div>
+          {!ready && <><SearchInput placeholder="Search by name..." value={searchQuery} onChange={handleSearch} />
+          {searchQuery.trim().length >= 2 && <div className="ar-results">{searchResults.length ? searchResults.map(g => <button type="button" key={g.id} onClick={() => handleSelectGuest(g)}><strong>{g.first_name} {g.last_name} {g.surname}</strong><small>{g.city}</small></button>) : <p>No guests found</p>}</div>}
+          <button type="button" className="ar-outline mt-3" onClick={() => setShowGuestForm(true)}><FaPlus /> Add New Guest</button></>}
+          {selectedGuest && !showGuestForm && <div className="ar-selected"><div><strong>{selectedGuest.first_name} {selectedGuest.last_name} {selectedGuest.surname}</strong><small>{selectedGuest.city}</small></div><button type="button" className="ar-link" onClick={() => {setSelectedGuest(null);setSearchQuery("");setSearchResults([]);}}>Change</button></div>}
+          {showGuestForm && <div className="ar-grid">{([ ["first_name", "First Name"], ["last_name", "Last Name"], ["surname", "Surname"], ["city", "City / Village"] ] as const).map(([key,label]) => <FormInput key={key} label={label} name={key} placeholder={`Enter ${label.toLowerCase()}`} maxLength={50} value={guestData[key]} error={errors[key]} onChange={e => setGuestData(prev => ({...prev,[key]:capitalizeFirst(e.target.value)}))} />)}</div>}
+        </section>
+        {ready && <>
+        <section className="ar-card"><div className="ar-heading"><span className="ar-icon gold"><FaCalendarAlt /></span><div><h3>Select Event</h3><p>Optional · Automatically fill event details</p></div></div>
+          <PaginatedSearchSelect api="events" getOptionLabel={event => `${event.name} - ${new Date(event.date).toLocaleDateString()}`} onSelect={handleSelectEvent} value={selectedEvent} placeholder="Search and select event..." />
+          {selectedEvent && <div className="ar-selected mt-3"><div><strong>{selectedEvent.name}</strong><small>{selectedEvent.date} · {selectedEvent.event_type} · {selectedEvent.select_type}{selectedEvent.bride_groom_name && ` · ${selectedEvent.bride_groom_name}`}</small></div><button type="button" className="ar-link" onClick={resetEvent}>Change</button></div>}
+        </section>
+        <section className="ar-card"><div className="ar-heading"><span className="ar-icon"><FaReceipt /></span><div><h3>Contribution Details</h3><p>Add single or multiple records</p></div><span className="ar-count">{records.length} Record(s)</span></div>
+          {records.map((record,idx) => <div className="ar-record" key={idx}>
+            <div className="ar-record-head"><strong>Record #{String(idx+1).padStart(2,"0")}</strong>{records.length > 1 && <button type="button" className="ar-link" onClick={() => removeRecord(idx)}><FaTrash /> Remove</button>}</div>
+            {!selectedEvent && <div className="ar-grid ar-types"><div><label>Contribution Type</label><div className="ar-options">{([ ["aavel","Aavel","Received",FaArrowDown], ["mukel","Mukel","Paid",FaArrowUp] ] as const).map(([v,label,desc,Icon]) => <button type="button" key={v} aria-pressed={record.select===v} className={`ar-option ${v} ${record.select===v ? "active" : ""}`} onClick={() => updateRecord(idx,"select",v)}><Icon/><strong>{label}</strong><small>{desc}</small></button>)}</div></div><div><label>Event Type</label><div className="ar-options">{([ ["chandlo","Chandlo",FaFire], ["marriage","Marriage",FaRing] ] as const).map(([v,label,Icon]) => <button type="button" key={v} aria-pressed={record.event===v} className={`ar-option gold ${record.event===v ? "active" : ""}`} onClick={() => updateRecord(idx,"event",v)}><Icon/><strong>{label}</strong></button>)}</div></div></div>}
+            <div className="ar-grid">
+              {!selectedEvent && <div><label htmlFor={`ar-date-${idx}`}>Date</label><input id={`ar-date-${idx}`} type="date" className={`form-control ${errors[`date_${idx}`] ? "is-invalid" : ""}`} value={record.date} onChange={e => updateRecord(idx,"date",e.target.value)} /><div className="invalid-feedback">{errors[`date_${idx}`]}</div></div>}
+              <div><label htmlFor={`ar-amount-${idx}`}>Amount</label><div className="input-group"><span className="input-group-text">₹</span><input id={`ar-amount-${idx}`} type="number" min="0.01" step="0.01" placeholder="0.00" className={`form-control ${errors[`amount_${idx}`] ? "is-invalid" : ""}`} value={record.amount} onChange={e => updateRecord(idx,"amount",e.target.value)} /><div className="invalid-feedback">{errors[`amount_${idx}`]}</div></div></div>
+              {record.event === "marriage" && (!selectedEvent || !selectedEvent.bride_groom_name) && <div className="ar-wide"><FormInput label="Bride/Groom Name" placeholder="Enter bride/groom name" maxLength={100} value={record.bride_groom} error={errors[`bride_groom_${idx}`]} onChange={e => updateRecord(idx,"bride_groom",e.target.value)} /></div>}
             </div>
-          )}
-
-          <div className="text-end mt-2">
-            <button
-              className="btn btn-outline-danger btn-sm rounded-pill"
-              onClick={() => setShowGuestForm(true)}
-            >
-              Add New Guest
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Selected Guest - Show Records Form */}
-      {selectedGuest && !showGuestForm && (
-        <>
-          <div className="border rounded p-3 mb-3" style={{ background: "#fff" }}>
-            <div className="d-flex justify-content-between align-items-start">
-              <div>
-                <h6 className="fw-bold mb-1">
-                  {selectedGuest.first_name} {selectedGuest.last_name} {selectedGuest.surname}
-                </h6>
-                <small className="text-muted">{selectedGuest.city} </small>
-              </div>
-              <button
-                className="btn btn-sm btn-outline-secondary"
-                onClick={() => {
-                  setSelectedGuest(null);
-                  setSearchQuery("");
-                }}
-              >
-                Change
-              </button>
-            </div>
-          </div>
-
-          <div className="mb-3">
-            <label className="form-label fw-semibold">Select Event (Auto-fill Details)</label>
-            <PaginatedSearchSelect
-              api="events"
-              getOptionLabel={(event) => `${event.name} - ${new Date(event.date).toLocaleDateString()}`}
-              onSelect={handleSelectEvent}
-              value={selectedEvent}
-              placeholder="Search and select event..."
-            />
-          </div>
-
-          {/* Selected Event Display */}
-          {selectedEvent && (
-            <div className="border rounded p-3 mb-3" style={{ background: "#e8f5e8" }}>
-              <div className="d-flex justify-content-between align-items-start">
-                <div>
-                  <h6 className="fw-bold mb-1 text-success">📅 {selectedEvent.name}</h6>
-                  <small className="text-muted">
-                    {new Date(selectedEvent.date).toLocaleDateString()} • 
-                    {selectedEvent.event_type} • {selectedEvent.select_type}
-                    {selectedEvent.bride_groom_name && ` • ${selectedEvent.bride_groom_name}`}
-                    {selectedEvent.total_amount && ` • ₹${selectedEvent.total_amount}`}
-                  </small>
-                </div>
-                <button
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={() => {
-                    setSelectedEvent(null);
-                    setRecords([{ date: "", amount: "", select: "mukel", event: "chandlo", bride_groom: "", pay_later: false }]);
-                  }}
-                >
-                  Change
-                </button>
-              </div>
-            </div>
-          )}
-
-          <h6 className="fw-bold mb-3">{records.length > 1 ? "Multiple Records" : "Single Record"}</h6>
-
-          {/* 📅 RECORD DETAILS */}
-          {records.map((record, idx) => (
-            <div key={idx} className="border rounded p-3 mb-3" style={{ background: "#fff" }}>
-              <div className="d-flex justify-content-between align-items-center mb-2">
-                <h6 className="mb-0">Record {idx + 1}</h6>
-                {records.length > 1 && (
-                  <button
-                    type="button"
-                    className="btn btn-outline-danger btn-sm"
-                    onClick={() => removeRecord(idx)}
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-
-              {/* Only show amount field if event is selected, otherwise show all fields */}
-              {selectedEvent ? (
-                <>
-                <div className="mb-3">
-                  <label className="form-label fw-semibold">Amount</label>
-                  <input
-                    type="number"
-                    className={`form-control form-control-lg ${errors[`amount_${idx}`] ? 'is-invalid' : ''}`}
-                    placeholder="Enter amount"
-                    min="1"
-                    max="1000000"
-                    step="0.01"
-                    value={record.amount}
-                    onChange={(e) => updateRecord(idx, "amount", e.target.value)}
-                  />
-                  {errors[`amount_${idx}`] && <div className="invalid-feedback">{errors[`amount_${idx}`]}</div>}
-                </div>
-                
-                <div className="form-check">
-                  <input
-                    className="form-check-input"
-                    type="checkbox"
-                    id={`payLaterEvent_${idx}`}
-                    checked={record.pay_later}
-                    onChange={(e) => updateRecord(idx, "pay_later", e.target.checked.toString())}
-                  />
-                  <label className="form-check-label" htmlFor={`payLaterEvent_${idx}`}>
-                    Pay Later
-                  </label>
-                </div>
-                </>
-              ) : (
-                <>
-                  <div className="row g-3 mb-3">
-                    <div className="col-6">
-                      <label className="form-label fw-semibold">Date</label>
-                      <input
-                        type="date"
-                        className={`form-control form-control-lg ${errors[`date_${idx}`] ? 'is-invalid' : ''}`}
-                        value={record.date}
-                        onChange={(e) => updateRecord(idx, "date", e.target.value)}
-                      />
-                      {errors[`date_${idx}`] && <div className="invalid-feedback">{errors[`date_${idx}`]}</div>}
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label fw-semibold">Amount</label>
-                      <input
-                        type="number"
-                        className={`form-control form-control-lg ${errors[`amount_${idx}`] ? 'is-invalid' : ''}`}
-                        placeholder="Enter amount"
-                        min="1"
-                        max="1000000"
-                        step="0.01"
-                        value={record.amount}
-                        onChange={(e) => updateRecord(idx, "amount", e.target.value)}
-                      />
-                      {errors[`amount_${idx}`] && <div className="invalid-feedback">{errors[`amount_${idx}`]}</div>}
-                    </div>
-                  </div>
-
-                  <div className="form-check mb-3">
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      id={`payLaterManual_${idx}`}
-                      checked={record.pay_later}
-                      onChange={(e) => updateRecord(idx, "pay_later", e.target.checked.toString())}
-                    />
-                    <label className="form-check-label" htmlFor={`payLaterManual_${idx}`}>
-                      Pay Later
-                    </label>
-                  </div>
-
-                  <div className="row g-3 mb-3">
-                    <div className="col-6">
-                      <label className="form-label fw-semibold">Select Type</label>
-                      <select
-                        className="form-select form-select-lg"
-                        value={record.select}
-                        onChange={(e) => updateRecord(idx, "select", e.target.value)}
-                      >
-                        <option value="mukel">Mukel</option>
-                        <option value="aavel">Aavel</option>
-                      </select>
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label fw-semibold">Event Type</label>
-                      <select
-                        className="form-select form-select-lg"
-                        value={record.event}
-                        onChange={(e) => updateRecord(idx, "event", e.target.value)}
-                      >
-                        <option value="chandlo">Chandlo</option>
-                        <option value="marriage">Marriage</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {record.event === "marriage" && (
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">Bride/Groom Name</label>
-                      <input
-                        className={`form-control form-control-lg ${errors[`bride_groom_${idx}`] ? 'is-invalid' : ''}`}
-                        placeholder="Bride/Groom name"
-                        maxLength={100}
-                        value={record.bride_groom}
-                        onChange={(e) => updateRecord(idx, "bride_groom", e.target.value)}
-                      />
-                      {errors[`bride_groom_${idx}`] && <div className="invalid-feedback">{errors[`bride_groom_${idx}`]}</div>}
-                    </div>
-                  )}
-                  
-                  <div className="form-check">
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      id={`payLater_${idx}`}
-                      checked={record.pay_later}
-                      onChange={(e) => updateRecord(idx, "pay_later", e.target.checked.toString())}
-                    />
-                    <label className="form-check-label" htmlFor={`payLater_${idx}`}>
-                      Pay Later
-                    </label>
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
-
-          <button
-            type="button"
-            className="btn btn-outline-danger rounded-pill mb-3"
-            onClick={addRecord}
-          >
-            Add Another Record
-          </button>
-
-          <button
-            className="btn btn-danger w-100 btn-lg rounded-pill"
-            onClick={handleSubmit}
-          >
-            Create {records.length} Record{records.length > 1 ? "s" : ""}
-          </button>
-        </>
-      )}
-
-      {/* 👤 GUEST INFO AND RECORD FORM */}
-      {showGuestForm && (
-        <>
-          <h6 className="fw-bold mb-3">Guest Information</h6>
-
-          <div className="row g-3 mb-3">
-            <div className="col-6">
-              <FormInput
-                placeholder="First name"
-                name="first_name"
-                maxLength={50}
-                value={guestData.first_name}
-                onChange={(e) => setGuestData({ ...guestData, first_name: capitalizeFirst(e.target.value) })}
-                error={errors.first_name}
-              />
-            </div>
-            <div className="col-6">
-              <FormInput
-                placeholder="Last name"
-                name="last_name"
-                maxLength={50}
-                value={guestData.last_name}
-                onChange={(e) => setGuestData({ ...guestData, last_name: capitalizeFirst(e.target.value) })}
-                error={errors.last_name}
-              />
-            </div>
-            <div className="col-6">
-              <FormInput
-                placeholder="Surname"
-                name="surname"
-                maxLength={50}
-                value={guestData.surname}
-                onChange={(e) => setGuestData({ ...guestData, surname: capitalizeFirst(e.target.value) })}
-                error={errors.surname}
-              />
-            </div>
-            <div className="col-6">
-               <FormInput
-                placeholder="City"
-                name="city"
-                maxLength={50}
-                value={guestData.city}
-                onChange={(e) => setGuestData({ ...guestData, city: capitalizeFirst(e.target.value) })}
-                error={errors.city}
-              />
-              {/* <FormInput
-                placeholder="Mobile number"
-                name="mobile_no"
-                maxLength={15}
-                value={guestData.mobile_no}
-                onChange={(e) => setGuestData({ ...guestData, mobile_no: e.target.value })}
-                error={errors.mobile_no}
-              /> */}
-            </div>
-            <div className="col-6">
-             
-            </div>
-          </div>
-          <div className="mb-3">
-            <label className="form-label fw-semibold">Select Event (Auto-fill Details)</label>
-            <PaginatedSearchSelect
-              api="events"
-              getOptionLabel={(event) => `${event.name} - ${new Date(event.date).toLocaleDateString()}`}
-              onSelect={handleSelectEvent}
-              value={selectedEvent}
-              placeholder="Search and select event..."
-            />
-          </div>
-
-          {/* Selected Event Display */}
-          {selectedEvent && (
-            <div className="border rounded p-3 mb-3" style={{ background: "#e8f5e8" }}>
-              <div className="d-flex justify-content-between align-items-start">
-                <div>
-                  <h6 className="fw-bold mb-1 text-success">📅 {selectedEvent.name}</h6>
-                  <small className="text-muted">
-                    {new Date(selectedEvent.date).toLocaleDateString()} • 
-                    {selectedEvent.event_type} • {selectedEvent.select_type}
-                    {selectedEvent.bride_groom_name && ` • ${selectedEvent.bride_groom_name}`}
-                    {selectedEvent.total_amount && ` • ₹${selectedEvent.total_amount}`}
-                  </small>
-                </div>
-                <button
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={() => {
-                    setSelectedEvent(null);
-                    setRecords([{ date: "", amount: "", select: "mukel", event: "chandlo", bride_groom: "", pay_later: false }]);
-                  }}
-                >
-                  Change
-                </button>
-              </div>
-            </div>
-          )}
-
-
-          <h6 className="fw-bold mb-3 mt-4">{records.length > 1 ? "Multiple Records" : "Single Record"}</h6>
-
-          {/* 📅 RECORD DETAILS */}
-          {records.map((record, idx) => (
-            <div key={idx} className="border rounded p-3 mb-3" style={{ background: "#fff" }}>
-              <div className="d-flex justify-content-between align-items-center mb-2">
-                <h6 className="mb-0">Record {idx + 1}</h6>
-                {records.length > 1 && (
-                  <button
-                    type="button"
-                    className="btn btn-outline-danger btn-sm"
-                    onClick={() => removeRecord(idx)}
-                  >
-                    Remove
-                  </button>
-                )}
-              </div>
-
-              {/* Only show amount field if event is selected, otherwise show all fields */}
-              {selectedEvent ? (
-                <div className="mb-3">
-                  <label className="form-label fw-semibold">Amount</label>
-                  <input
-                    type="number"
-                    className={`form-control form-control-lg ${errors[`amount_${idx}`] ? 'is-invalid' : ''}`}
-                    placeholder="Enter amount"
-                    min="1"
-                    max="1000000"
-                    step="0.01"
-                    value={record.amount}
-                    onChange={(e) => updateRecord(idx, "amount", e.target.value)}
-                  />
-                  {errors[`amount_${idx}`] && <div className="invalid-feedback">{errors[`amount_${idx}`]}</div>}
-                </div>
-              ) : (
-                <>
-                  <div className="row g-3 mb-3">
-                    <div className="col-6">
-                      <label className="form-label fw-semibold">Date</label>
-                      <input
-                        type="date"
-                        className={`form-control form-control-lg ${errors[`date_${idx}`] ? 'is-invalid' : ''}`}
-                        value={record.date}
-                        onChange={(e) => updateRecord(idx, "date", e.target.value)}
-                      />
-                      {errors[`date_${idx}`] && <div className="invalid-feedback">{errors[`date_${idx}`]}</div>}
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label fw-semibold">Amount</label>
-                      <input
-                        type="number"
-                        className={`form-control form-control-lg ${errors[`amount_${idx}`] ? 'is-invalid' : ''}`}
-                        placeholder="Enter amount"
-                        min="1"
-                        max="1000000"
-                        step="0.01"
-                        value={record.amount}
-                        onChange={(e) => updateRecord(idx, "amount", e.target.value)}
-                      />
-                      {errors[`amount_${idx}`] && <div className="invalid-feedback">{errors[`amount_${idx}`]}</div>}
-                    </div>
-                  </div>
-
-                  <div className="form-check mb-3">
-                    <input
-                      className="form-check-input"
-                      type="checkbox"
-                      id={`payLaterManual_${idx}`}
-                      checked={record.pay_later}
-                      onChange={(e) => updateRecord(idx, "pay_later", e.target.checked.toString())}
-                    />
-                    <label className="form-check-label" htmlFor={`payLaterManual_${idx}`}>
-                      Pay Later
-                    </label>
-                  </div>
-
-                  <div className="row g-3 mb-3">
-                    <div className="col-6">
-                      <label className="form-label fw-semibold">Select Type</label>
-                      <select
-                        className="form-select form-select-lg"
-                        value={record.select}
-                        onChange={(e) => updateRecord(idx, "select", e.target.value)}
-                      >
-                        <option value="mukel">Mukel</option>
-                        <option value="aavel">Aavel</option>
-                      </select>
-                    </div>
-                    <div className="col-6">
-                      <label className="form-label fw-semibold">Event Type</label>
-                      <select
-                        className="form-select form-select-lg"
-                        value={record.event}
-                        onChange={(e) => updateRecord(idx, "event", e.target.value)}
-                      >
-                        <option value="chandlo">Chandlo</option>
-                        <option value="marriage">Marriage</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {record.event === "marriage" && (
-                    <div className="mb-3">
-                      <label className="form-label fw-semibold">Bride/Groom Name</label>
-                      <input
-                        className={`form-control form-control-lg ${errors[`bride_groom_${idx}`] ? 'is-invalid' : ''}`}
-                        placeholder="Bride/Groom name"
-                        maxLength={100}
-                        value={record.bride_groom}
-                        onChange={(e) => updateRecord(idx, "bride_groom", e.target.value)}
-                      />
-                      {errors[`bride_groom_${idx}`] && <div className="invalid-feedback">{errors[`bride_groom_${idx}`]}</div>}
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          ))}
-
-          {/* Add Record Button - only show if no event selected */}
-          {!selectedEvent && (
-            <button
-              type="button"
-              className="btn btn-outline-danger rounded-pill mb-3"
-              onClick={addRecord}
-            >
-              Add Another Record
-            </button>
-          )}
-
-          {/* ✅ SUBMIT */}
-          <button
-            className="btn btn-danger w-100 btn-lg rounded-pill"
-            onClick={handleSubmit}
-          >
-            Create {records.length} Record{records.length > 1 ? "s" : ""}
-          </button>
-        </>
-      )}
-
+            <label className="ar-pay"><input type="checkbox" checked={record.pay_later} onChange={e => updateRecord(idx,"pay_later",String(e.target.checked))}/><span><strong>Pay Later</strong><small>Mark this contribution as pending.</small></span><FaClock /></label>
+          </div>)}
+          {!selectedEvent && <button type="button" className="ar-add" onClick={addRecord}><FaPlus /> Add Another Record</button>}
+        </section>
+        <section className="ar-card ar-footer"><div><small>Total Contribution · {records.length} Record(s)</small><h2>{total.toLocaleString("en-IN",{style:"currency",currency:"INR"})}</h2></div><button type="button" className="ar-primary" onClick={handleSubmit} disabled={isSubmitting}><FaCheck /> {isSubmitting ? "Creating..." : `Create ${records.length} Record${records.length>1 ? "s" : ""}`}</button></section>
+        </>}
+        </fieldset>
+      </div>
     </AppLayout>
   );
 };
-
 export default AddRecord;

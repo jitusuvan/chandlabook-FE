@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
+import "./GuestHistory.css";
 import toast from "react-hot-toast";
 import useApi from "../hooks/useApi";
 import { confirmDelete } from "../utils/sweetAlert";
-import { FaEdit, FaTrash, FaRupeeSign, FaCalendarAlt, FaCheckCircle, FaClock } from "react-icons/fa";
+import { FaEdit, FaTrash, FaCalendarAlt, FaCheckCircle, FaClock } from "react-icons/fa";
 
 interface Guest {
   id: string;
@@ -165,116 +166,14 @@ const GuestRecords = ({ guest, summary }: GuestRecordsProps) => {
     }
   };
 
-  if (loading) {
-    return <div className="text-center py-5">Loading records...</div>;
-  }
-
-  if (records.length === 0) {
-    return <div className="text-center py-5 text-muted">No records found</div>;
-  }
-
+  const money = (value: string | number) => Number(value).toLocaleString("en-IN", { style: "currency", currency: "INR" });
   return (
-    <>
-      {summary && (
-        <div className="row g-2 g-md-3 mb-3 mx-1">
-          <div className="col-4 col-md-4">
-            <div className="card text-center bg-light border-0 shadow-sm">
-              <div className="card-body p-2 p-md-3 py-3">
-                <small className="text-muted d-block mb-1">Aavel</small>
-                <div className="fw-bold text-success fs-6 fs-md-5">₹{summary.aavel_total}</div>
-              </div>
-            </div>
-          </div>
-          <div className="col-4 col-md-4">
-            <div className="card text-center bg-light border-0 shadow-sm">
-              <div className="card-body p-2 p-md-3 py-3">
-                <small className="text-muted d-block mb-1">Mukel</small>
-                <div className="fw-bold text-danger fs-6 fs-md-5">₹{summary.mukel_total}</div>
-              </div>
-            </div>
-          </div>
-          <div className="col-4 col-md-4">
-            <div className="card text-center bg-light border-0 shadow-sm">
-              <div className="card-body p-2 p-md-3 py-3">
-                <small className="text-muted d-block mb-1">Difference</small>
-                <div className="fw-bold text-primary fs-6 fs-md-5">₹{summary.difference}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-      {records.map((record) => (
-        <div
-          key={record.id}
-          className="card border-0 shadow-sm rounded-4 mb-3"
-        >
-          <div className="card-body p-3 p-md-4">
-            <div className="d-flex flex-column flex-md-row justify-content-between align-items-start mb-2">
-              <div className="flex-grow-1 mb-2 mb-md-0">
-                <div className="d-flex align-items-center mb-1">
-                  <FaRupeeSign className="text-success me-1" size={14} />
-                  <h6 className="mb-0 fw-bold text-success fs-5 fs-md-4">{record.amount}</h6>
-                  {record.pay_later && (
-                    <span className="badge bg-warning text-dark ms-2 rounded-pill">
-                      <FaClock className="me-1" size={10} />
-                      Pay Later
-                    </span>
-                  )}
-                </div>
-                <div className="d-flex align-items-center text-muted small">
-                  <FaCalendarAlt className="me-1" size={10} />
-                  <span>{new Date(record.date).toLocaleDateString()}</span>
-                </div>
-              </div>
-              <span className={`badge rounded-pill ${record.select === "aavel" ? "bg-success" : "bg-danger"}`}>
-                {record.select === "aavel" ? "Aavel" : "Mukel"}
-              </span>
-            </div>
-
-            <div className="mb-3">
-              <small className="text-muted d-block">
-                <strong>Event:</strong> {record.event_type === "chandlo" ? "Chandlo" : "Marriage"}
-                {record.bride_groom && ` - ${record.bride_groom}`}
-              </small>
-              {record.event_name && (
-                <small className="text-muted d-block">
-                  <strong>Event Name:</strong> {record.event_name}
-                </small>
-              )}
-            </div>
-            
-            <div className="d-flex flex-column flex-md-row gap-2">
-              <button 
-                className={`btn btn-sm rounded-pill flex-fill d-flex align-items-center justify-content-center ${
-                  record.pay_later ? 'btn-warning' : 'btn-success'
-                }`}
-                onClick={() => handleTogglePayLater(record.id, record.pay_later || false)}
-              >
-                {record.pay_later ? (
-                  <><FaCheckCircle className="me-1" size={12} />Mark as Paid</>
-                ) : (
-                  <><FaClock className="me-1" size={12} />Mark Pay Later</>
-                )}
-              </button>
-              <button 
-                className="btn btn-outline-primary btn-sm rounded-pill flex-fill d-flex align-items-center justify-content-center"
-                onClick={() => handleEditRecord(record)}
-              >
-                <FaEdit className="me-1" size={12} />
-                <span>Edit</span>
-              </button>
-              <button 
-                className="btn btn-outline-danger btn-sm rounded-pill flex-fill d-flex align-items-center justify-content-center"
-                onClick={() => handleDeleteRecord(record.id)}
-              >
-                <FaTrash className="me-1" size={12} />
-                <span>Delete</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      ))}
-      
+    <div className="gh-records">
+      <div className="gh-banner"><div className="gh-person"><span className="gh-avatar gh-primary">{guest.first_name?.charAt(0).toUpperCase()}</span><div><h2>{guest.first_name} {guest.last_name} {guest.surname}</h2><p>{guest.city} {guest.mobile_no && `• ${guest.mobile_no}`}</p><small>Guest Contribution History</small></div></div></div>
+      {summary && <div className="gh-stats">{[{label:"Aavel (Received)", value:summary.aavel_total, color:"gh-green", icon:"↙"},{label:"Mukel (Paid)", value:summary.mukel_total, color:"gh-red", icon:"↗"},{label:"Net Difference", value:summary.difference, color:"gh-blue", icon:"⇄"}].map(s => <div className="gh-card gh-stat" key={s.label}><span className={`gh-action ${s.color}`}>{s.icon}</span><small>{s.label}</small><h3 className={s.color}>{money(s.value)}</h3></div>)}</div>}
+      <div className="gh-card"><div className="gh-heading"><h3>Transaction History</h3><small>{records.length} records loaded</small></div>
+      {loading ? <div className="gh-empty">Loading records...</div> : !records.length ? <div className="gh-empty">No records found</div> : <div className="gh-table-wrap"><table className="gh-table"><thead><tr><th>Date</th><th>Event</th><th>Type</th><th>Amount</th><th>Payment</th><th>Actions</th></tr></thead><tbody>{records.map(record => <tr key={record.id}><td data-label="Date"><FaCalendarAlt/> {new Date(record.date).toLocaleDateString("en-IN")}</td><td data-label="Event"><strong>{record.event_name || (record.event_type === "marriage" ? "Marriage" : "Chandlo")}</strong>{record.bride_groom && <small className="d-block">{record.bride_groom}</small>}</td><td data-label="Type"><span className={`gh-tag ${record.select === "aavel" ? "gh-green" : "gh-red"}`}>{record.select === "aavel" ? "Aavel" : "Mukel"}</span></td><td data-label="Amount"><strong className={record.select === "aavel" ? "gh-green" : "gh-red"}>{money(record.amount)}</strong></td><td data-label="Payment"><span className={`gh-tag ${record.pay_later ? "gh-gold" : "gh-green"}`}>{record.pay_later ? "Pay Later" : "Paid"}</span></td><td data-label="Actions"><div className="gh-actions"><button className="gh-action gh-gold" title={record.pay_later ? "Mark as Paid" : "Mark Pay Later"} aria-label={record.pay_later ? "Mark as Paid" : "Mark Pay Later"} onClick={() => handleTogglePayLater(record.id, !!record.pay_later)}>{record.pay_later ? <FaCheckCircle/> : <FaClock/>}</button><button className="gh-action gh-blue" aria-label="Edit record" onClick={() => handleEditRecord(record)}><FaEdit/></button><button className="gh-action gh-red" aria-label="Delete record" onClick={() => handleDeleteRecord(record.id)}><FaTrash/></button></div></td></tr>)}</tbody></table></div>}
+      </div>
       {hasNextPage && (
         <div className="text-center mt-3">
           <button 
@@ -289,8 +188,8 @@ const GuestRecords = ({ guest, summary }: GuestRecordsProps) => {
       
       {/* Edit Modal */}
       {editingRecord && (
-        <div className="modal show d-block" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
-          <div className="modal-dialog">
+        <div className="modal show d-block gh-modal" style={{ backgroundColor: "rgba(0,0,0,0.5)" }}>
+          <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div className="modal-content">
               <div className="modal-header">
                 <h5 className="modal-title">Edit Record</h5>
@@ -359,7 +258,7 @@ const GuestRecords = ({ guest, summary }: GuestRecordsProps) => {
                   Cancel
                 </button>
                 <button 
-                  className="btn btn-primary" 
+                  className="gh-btn gh-primary" 
                   onClick={handleUpdateRecord}
                 >
                   Update
@@ -369,7 +268,7 @@ const GuestRecords = ({ guest, summary }: GuestRecordsProps) => {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 };
 
